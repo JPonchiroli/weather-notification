@@ -18,8 +18,13 @@ def main():
         f"?latitude={os.environ['LAT']}&longitude={os.environ['LON']}"
         "&hourly=precipitation_probability&timezone=America/Sao_Paulo&forecast_days=1"
     )
-    with urllib.request.urlopen(url, timeout=30) as r:
-        h = json.load(r)["hourly"]
+    try:
+        with urllib.request.urlopen(url, timeout=30) as r:
+            h = json.load(r)["hourly"]
+    except urllib.error.HTTPError as e:
+        print(f"HTTP {e.code} da open-meteo: {e.read().decode(errors='replace')}")
+        print(f"LAT={os.environ['LAT']!r} LON={os.environ['LON']!r}")
+        raise
     rain, peak, hour = decide(h["time"], h["precipitation_probability"])
     msg = f"Vai chover hoje (pico {peak}% às {hour}h)" if rain else f"Sem previsão de chuva hoje (máx {peak}%)"
 
