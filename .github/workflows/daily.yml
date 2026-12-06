@@ -1,0 +1,15 @@
+name: daily-rain-notification
+on:
+  schedule:
+    - cron: "40 9 * * *" # 06:40 BRT (UTC-3); o GitHub pode atrasar alguns minutos
+  workflow_dispatch:
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python notify.py
+        env:
+          LAT: ${{ secrets.LAT }}
+          LON: ${{ secrets.LON }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
