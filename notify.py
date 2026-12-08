@@ -26,6 +26,8 @@ def main():
         print(f"HTTP {e.code} da open-meteo: {e.read().decode(errors='replace')}")
         print(f"LAT={os.environ['LAT']!r} LON={os.environ['LON']!r}")
         raise
+    d = h["time"][0]  # 'YYYY-MM-DDT..'
+    day = f"{d[8:10]}/{d[5:7]}"
     rainy, peak = decide(h["time"], h["precipitation_probability"], start, end)
     if rainy:
         msg = f"Chuva de {label}: " + ", ".join(f"{hh}h {p}%" for hh, p in rainy)
@@ -39,7 +41,7 @@ def main():
     req = urllib.request.Request(
         f"https://ntfy.sh/{topic}",
         data=msg.encode(),
-        headers={"Title": "Previsao de chuva"},
+        headers={"Title": f"Previsao de chuva - {day}"},
     )
     urllib.request.urlopen(req, timeout=30).close()
 
