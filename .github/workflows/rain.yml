@@ -1,0 +1,25 @@
+name: rain-notification
+on:
+  schedule:
+    - cron: "17 9 * * *"  # 06:17 BRT (UTC-3): janela da manhã; o GitHub pode atrasar
+    - cron: "47 14 * * *" # 11:47 BRT: janela da tarde
+  workflow_dispatch:
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Manhã (6h–11h59)
+        if: github.event.schedule != '47 14 * * *'
+        run: python notify.py 6 11 manhã
+        env:
+          LAT: ${{ secrets.LAT || vars.LAT }}
+          LON: ${{ secrets.LON || vars.LON }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      - name: Tarde (12h–19h)
+        if: github.event.schedule == '47 14 * * *'
+        run: python notify.py 12 19 tarde
+        env:
+          LAT: ${{ secrets.LAT || vars.LAT }}
+          LON: ${{ secrets.LON || vars.LON }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}

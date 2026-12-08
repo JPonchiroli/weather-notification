@@ -1,18 +1,19 @@
 import json
 import os
+import sys
 import urllib.request
 
-START, END, LIMIT = 7, 19, 50  # horário comercial (inclusive) e limiar de chuva (%)
+LIMIT = 50  # limiar de chuva (%), exclusivo
 
 
-def decide(times, probs):
-    """times: ISO 'YYYY-MM-DDTHH:00'; retorna (vai_chover, pico, hora_do_pico)."""
-    hours = [(p, t[11:13]) for t, p in zip(times, probs) if START <= int(t[11:13]) <= END and p is not None]
-    peak, hour = max(hours)
-    return peak > LIMIT, peak, hour
+def decide(times, probs, start, end):
+    """times: ISO 'YYYY-MM-DDTHH:00'; retorna ([(hora, prob) > LIMIT], máx da janela)."""
+    hours = [(t[11:13], p) for t, p in zip(times, probs) if start <= int(t[11:13]) <= end and p is not None]
+    return [(h, p) for h, p in hours if p > LIMIT], max(p for _, p in hours)
 
 
 def main():
+    start, end, label = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
     url = (
         "https://api.open-meteo.com/v1/forecast"
         f"?latitude={os.environ['LAT']}&longitude={os.environ['LON']}"
@@ -25,8 +26,11 @@ def main():
         print(f"HTTP {e.code} da open-meteo: {e.read().decode(errors='replace')}")
         print(f"LAT={os.environ['LAT']!r} LON={os.environ['LON']!r}")
         raise
-    rain, peak, hour = decide(h["time"], h["precipitation_probability"])
-    msg = f"Vai chover hoje (pico {peak}% às {hour}h)" if rain else f"Sem previsão de chuva hoje (máx {peak}%)"
+    rainy, peak = decide(h["time"], h["precipitation_probability"], start, end)
+    if rainy:
+        msg = f"Chuva de {label}: " + ", ".join(f"{hh}h {p}%" for hh, p in rainy)
+    else:
+        msg = f"Sem previsão de chuva de {label} (máx {peak}%)"
 
     topic = os.environ.get("NTFY_TOPIC")
     if not topic:
@@ -42,7 +46,13 @@ def main():
 
 if __name__ == "__main__":
     t = [f"2026-01-01T{h:02d}:00" for h in range(24)]
-    assert decide(t, [51 if h == 10 else 0 for h in range(24)])[0] is True
-    assert decide(t, [50 if h == 10 else 0 for h in range(24)])[0] is False
-    assert decide(t, [90 if h == 20 else 0 for h in range(24)])[0] is False  # fora do horário
+    spike = lambda hr, v: [v if h == hr else 0 for h in range(24)]
+    assert decide(t, spike(10, 51), 6, 11)[0] == [("10", 51)]
+    assert decide(t, spike(10, 50), 6, 11)[0] == []
+    assert decide(t, spike(20, 90), 12, 19)[0] == []  # fora da janela
+    assert decide(t, spike(11, 80), 6, 11)[0] == [("11", 80)]  # fronteira manhã
+    assert decide(t, spike(11, 80), 12, 19)[0] == []
+    assert decide(t, spike(12, 80), 12, 19)[0] == [("12", 80)]  # fronteira tarde
+    multi = [60 if h in (8, 9, 10) else 0 for h in range(24)]
+    assert decide(t, multi, 6, 11)[0] == [("08", 60), ("09", 60), ("10", 60)]
     main()
